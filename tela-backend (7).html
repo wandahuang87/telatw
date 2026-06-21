@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TELA 後台管理系統</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=DM+Sans:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#F5F3EF;--surface:#FFF;--surface-alt:#FAF9F7;--ink:#1A1A1A;--ink-light:#6B6B6B;--ink-muted:#A0A0A0;--brand:#1B4D6E;--brand-light:#E8F0F6;--accent:#D4A853;--accent-light:#FBF5E8;--danger:#C0392B;--danger-light:#FDECEB;--success:#27AE60;--success-light:#E8F8EF;--border:#E5E2DC;--shadow-md:0 4px 16px rgba(0,0,0,.08);--shadow-lg:0 8px 32px rgba(0,0,0,.12);--radius:10px;--radius-lg:16px}
+body{font-family:'Noto Sans TC','DM Sans',sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+#login-screen{position:fixed;inset:0;background:var(--brand);z-index:999;display:flex;align-items:center;justify-content:center;color:#fff}
+#login-screen.hidden{display:none}
+.login-box{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:var(--radius-lg);padding:48px 40px;width:380px;text-align:center;backdrop-filter:blur(10px)}
+.login-box h1{font-family:'DM Sans',sans-serif;font-size:36px;letter-spacing:6px;margin-bottom:4px}
+.login-box .sub{font-size:11px;opacity:.5;letter-spacing:2px;margin-bottom:32px}
+.login-box input{display:block;width:100%;padding:12px 16px;margin-bottom:12px;border:1.5px solid rgba(255,255,255,.25);border-radius:8px;background:rgba(255,255,255,.08);color:#fff;font-size:14px;font-family:inherit}
+.login-box input::placeholder{color:rgba(255,255,255,.4)}
+.login-box input:focus{outline:none;border-color:var(--accent)}
+.login-box button{width:100%;padding:12px;border:none;border-radius:8px;background:var(--accent);color:#fff;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;margin-top:4px}
+.login-box button:hover{background:#c09a48}
+.login-error{color:#FF6B6B;font-size:13px;min-height:20px;margin-top:8px}
+.sync-badge{position:fixed;top:12px;right:12px;padding:4px 12px;border-radius:20px;font-size:11px;font-weight:600;z-index:150;transition:all .3s}
+.sync-badge.online{background:var(--success-light);color:var(--success)}
+.sync-badge.offline{background:var(--danger-light);color:var(--danger)}
+.sync-badge.syncing{background:var(--accent-light);color:var(--accent)}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:240px;background:var(--brand);color:#fff;padding:24px 0;position:fixed;inset:0 auto 0 0;z-index:100;display:flex;flex-direction:column;overflow-y:auto}
+.sidebar-logo{padding:0 24px 28px;font-family:'DM Sans',sans-serif;font-weight:700;font-size:24px;letter-spacing:4px;border-bottom:1px solid rgba(255,255,255,.15);margin-bottom:12px}
+.sidebar-logo small{display:block;font-size:10px;letter-spacing:2px;opacity:.6;font-weight:400;margin-top:4px}
+.nav-item{padding:12px 24px;cursor:pointer;font-size:14px;display:flex;align-items:center;gap:12px;transition:all .2s;border-left:3px solid transparent;user-select:none}
+.nav-item:hover{background:rgba(255,255,255,.08)}
+.nav-item.active{background:rgba(255,255,255,.12);border-left-color:var(--accent);font-weight:500}
+.nav-item svg{width:18px;height:18px;opacity:.8;flex-shrink:0}
+.nav-divider{height:1px;background:rgba(255,255,255,.1);margin:8px 24px}
+.sidebar .user-info{padding:12px 24px;font-size:12px;opacity:.6;border-top:1px solid rgba(255,255,255,.1);margin-top:auto}
+.main{margin-left:240px;flex:1;padding:32px}
+.page-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:28px;flex-wrap:wrap;gap:12px}
+.page-title{font-size:26px;font-weight:700;letter-spacing:-.5px}
+.page-subtitle{font-size:13px;color:var(--ink-light);margin-top:4px}
+.btn{padding:10px 20px;border:none;border-radius:var(--radius);font-size:14px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:all .2s;font-family:inherit}
+.btn-primary{background:var(--brand);color:#fff}.btn-primary:hover{background:#153d58}
+.btn-accent{background:var(--accent);color:#fff}.btn-accent:hover{background:#c09a48}
+.btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--ink)}.btn-outline:hover{border-color:var(--brand);color:var(--brand)}
+.btn-danger{background:var(--danger-light);color:var(--danger)}.btn-danger:hover{background:var(--danger);color:#fff}
+.btn-sm{padding:6px 14px;font-size:13px}
+.btn-success{background:var(--success);color:#fff}
+.card{background:var(--surface);border-radius:var(--radius-lg);border:1px solid var(--border);padding:24px;margin-bottom:20px}
+.card-title{font-size:16px;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.form-group{display:flex;flex-direction:column;gap:6px}
+.form-group.full{grid-column:1/-1}
+.form-label{font-size:13px;font-weight:500;color:var(--ink-light)}
+.form-input,.form-select,.form-textarea{padding:10px 14px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;background:var(--surface);transition:border-color .2s}
+.form-input:focus,.form-select:focus,.form-textarea:focus{outline:none;border-color:var(--brand)}
+.form-textarea{resize:vertical;min-height:80px}
+.table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--border)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:var(--surface-alt);padding:12px 16px;text-align:left;font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--ink-light);border-bottom:1px solid var(--border);white-space:nowrap}
+td{padding:12px 16px;border-bottom:1px solid var(--border);vertical-align:middle}
+tr:last-child td{border-bottom:none}tr:hover td{background:var(--surface-alt)}
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:24px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px}
+.stat-label{font-size:12px;color:var(--ink-muted);font-weight:500;text-transform:uppercase;letter-spacing:.5px}
+.stat-value{font-size:28px;font-weight:700;margin-top:6px;font-family:'Space Mono',monospace}
+.badge{display:inline-block;padding:4px 10px;border-radius:20px;font-size:12px;font-weight:500}
+.badge-pending{background:#FFF3CD;color:#856404}.badge-paid{background:var(--success-light);color:var(--success)}.badge-shipped{background:var(--brand-light);color:var(--brand)}.badge-completed{background:#E8E8E8;color:#555}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:200;justify-content:center;align-items:flex-start;padding:40px;overflow-y:auto}
+.modal-overlay.active{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius-lg);width:100%;max-width:900px;padding:32px;box-shadow:var(--shadow-lg);margin:auto}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;padding-bottom:16px;border-bottom:1px solid var(--border)}
+.modal-title{font-size:20px;font-weight:700}
+.modal-close{width:36px;height:36px;border:none;background:var(--surface-alt);border-radius:50%;cursor:pointer;font-size:18px;display:flex;align-items:center;justify-content:center}
+.order-items-table input,.order-items-table select{padding:8px 10px;border:1.5px solid var(--border);border-radius:6px;font-size:13px;font-family:inherit;width:100%}
+.order-items-table input:focus,.order-items-table select:focus{outline:none;border-color:var(--brand)}
+.add-row-btn{background:none;border:1.5px dashed var(--border);border-radius:8px;padding:10px;width:100%;cursor:pointer;color:var(--ink-light);font-size:13px;margin-top:8px;transition:all .2s;font-family:inherit}
+.add-row-btn:hover{border-color:var(--brand);color:var(--brand)}
+.remove-row{background:none;border:none;color:var(--danger);cursor:pointer;font-size:18px;padding:4px}
+.search-box{position:relative}
+.search-box input{padding:10px 14px 10px 38px;border:1.5px solid var(--border);border-radius:var(--radius);font-size:14px;width:260px;font-family:inherit}
+.search-box svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--ink-muted)}
+.autocomplete-list{position:absolute;top:100%;left:0;right:0;background:var(--surface);border:1px solid var(--border);border-radius:8px;box-shadow:var(--shadow-md);z-index:10;max-height:200px;overflow-y:auto;display:none}
+.autocomplete-item{padding:10px 14px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--border)}
+.autocomplete-item:hover{background:var(--brand-light)}.autocomplete-item:last-child{border-bottom:none}
+.section-divider{font-size:11px;font-weight:700;color:var(--ink-muted);text-transform:uppercase;letter-spacing:1px;padding:16px 0 8px;border-bottom:1px solid var(--border);margin-bottom:16px}
+.profit-positive{color:var(--success)}.profit-negative{color:var(--danger)}
+.upload-area{border:2px dashed var(--border);border-radius:var(--radius);padding:24px;text-align:center;cursor:pointer;transition:all .2s;position:relative;min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px}
+.upload-area:hover{border-color:var(--brand);background:var(--brand-light)}
+.upload-area img{max-width:100%;max-height:200px;border-radius:6px;object-fit:contain}
+.upload-remove{position:absolute;top:8px;right:8px;background:var(--danger);color:#fff;border:none;border-radius:50%;width:24px;height:24px;cursor:pointer;font-size:12px;display:flex;align-items:center;justify-content:center}
+.color-chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;background:var(--surface-alt);border:1px solid var(--border);border-radius:16px;font-size:12px}
+.color-chip .remove-chip{cursor:pointer;color:var(--danger);font-weight:700;margin-left:2px}
+.cost-tag{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:var(--accent-light);border:1px solid var(--accent);border-radius:8px;font-size:13px;cursor:pointer;transition:all .2s}
+.cost-tag:hover{background:var(--accent);color:#fff}.cost-tag.selected{background:var(--accent);color:#fff}
+.page-section{display:none}.page-section.active{display:block}
+.tabs{display:flex;gap:4px;margin-bottom:24px;border-bottom:2px solid var(--border)}
+.tab{padding:10px 20px;cursor:pointer;font-size:14px;font-weight:500;color:var(--ink-light);border-bottom:2px solid transparent;margin-bottom:-2px;transition:all .2s}
+.tab:hover{color:var(--ink)}.tab.active{color:var(--brand);border-bottom-color:var(--brand)}
+.toggle-switch{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px}
+.toggle-track{width:40px;height:22px;background:var(--border);border-radius:11px;position:relative;transition:background .2s}
+.toggle-track.on{background:var(--success)}
+.toggle-knob{width:18px;height:18px;background:#fff;border-radius:50%;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.toggle-track.on .toggle-knob{left:20px}
+.pay-log{font-size:12px;color:var(--ink-light);margin-top:4px}
+.pay-log-entry{padding:6px 10px;background:var(--surface-alt);border-radius:6px;margin-top:4px;font-size:12px;line-height:1.5}
+.pay-log-entry strong{color:var(--ink)}
+@media(max-width:900px){.sidebar{width:60px}.sidebar .nav-text,.sidebar-logo small{display:none}.sidebar-logo{font-size:14px;padding:0 12px 20px}.main{margin-left:60px;padding:20px}.form-grid{grid-template-columns:1fr}.stats-row{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="sync-badge online" id="sync-badge">● 雲端已連線</div>
+<div id="login-screen"><div class="login-box"><h1>TELA</h1><div class="sub">BACKEND MANAGEMENT SYSTEM</div><input type="text" id="login-user" placeholder="使用者名稱" onkeydown="if(event.key==='Enter')document.getElementById('login-pass').focus()"><input type="password" id="login-pass" placeholder="密碼" onkeydown="if(event.key==='Enter')doLogin()"><button onclick="doLogin()">登入</button><div class="login-error" id="login-error"></div></div></div>
+
+<div class="layout" id="app" style="display:none">
+<aside class="sidebar">
+  <div class="sidebar-logo">TELA<small>from fabric to story</small></div>
+  <div class="nav-item active" data-page="dashboard" onclick="showPage('dashboard')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span class="nav-text">總覽</span></div>
+  <div class="nav-item" data-page="orders" onclick="showPage('orders')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8M16 17H8M10 9H8"/></svg><span class="nav-text">訂單管理</span></div>
+  <div class="nav-item" data-page="customers" onclick="showPage('customers')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><span class="nav-text">客戶管理</span></div>
+  <div class="nav-item" data-page="products" onclick="showPage('products')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg><span class="nav-text">產品管理</span></div>
+  <div class="nav-divider"></div>
+  <div class="nav-item" data-page="costs" onclick="showPage('costs')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 014 4v14a3 3 0 00-3-3H2z"/><path d="M22 3h-6a4 4 0 00-4 4v14a3 3 0 013-3h7z"/></svg><span class="nav-text">成本管理</span></div>
+  <div class="nav-item" data-page="sales" onclick="tryShowSales()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg><span class="nav-text">業績 & 人員 🔒</span></div>
+  <div class="user-info" id="sidebar-user"></div>
+  <div class="nav-item" style="margin-top:8px;opacity:.7" onclick="doLogout()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="nav-text">登出</span></div>
+</aside>
+<main class="main">
+
+<div id="page-dashboard" class="page-section active">
+  <div class="page-header"><div><div class="page-title">總覽</div><div class="page-subtitle" id="dash-date"></div></div></div>
+  <div class="stats-row"><div class="stat-card"><div class="stat-label">本月訂單</div><div class="stat-value" id="s-o">0</div></div><div class="stat-card"><div class="stat-label">本月營收</div><div class="stat-value" id="s-r">$0</div></div><div class="stat-card"><div class="stat-label">本月利潤</div><div class="stat-value" id="s-p">$0</div></div><div class="stat-card"><div class="stat-label">客戶總數</div><div class="stat-value" id="s-c">0</div></div></div>
+  <div class="card"><div class="card-title">最近訂單</div><div class="table-wrap"><table><thead><tr><th>編號</th><th>客戶</th><th>金額</th><th>廠商</th><th>狀態</th><th>業務</th><th>日期</th></tr></thead><tbody id="d-tb"></tbody></table></div></div>
+</div>
+
+<div id="page-orders" class="page-section">
+  <div class="page-header"><div><div class="page-title">訂單管理</div></div><div style="display:flex;gap:10px"><div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input placeholder="搜尋..." id="o-search" oninput="rOrders()"></div><button class="btn btn-primary" onclick="openOM()">＋ 新增訂單</button></div></div>
+  <div class="card" style="padding:0"><div class="table-wrap"><table><thead><tr><th>編號</th><th>客戶</th><th>總額</th><th>成本</th><th>利潤</th><th>廠商</th><th>業務</th><th>狀態</th><th>日期</th><th>操作</th></tr></thead><tbody id="o-tb"></tbody></table></div></div>
+</div>
+
+<div id="page-customers" class="page-section">
+  <div class="page-header"><div><div class="page-title">客戶管理</div></div><button class="btn btn-primary" onclick="openCM()">＋ 新增客戶</button></div>
+  <div class="card" style="padding:0"><div class="table-wrap"><table><thead><tr><th>名稱</th><th>電話</th><th>地址</th><th>統編</th><th>訂單數</th><th>操作</th></tr></thead><tbody id="c-tb"></tbody></table></div></div>
+</div>
+
+<div id="page-products" class="page-section">
+  <div class="page-header"><div><div class="page-title">產品管理</div></div><button class="btn btn-primary" onclick="openPM()">＋ 新增款式</button></div>
+  <div class="card" style="padding:0"><div class="table-wrap"><table><thead><tr><th>貨號</th><th>名稱</th><th>類別</th><th>單價</th><th>尺寸</th><th>顏色</th><th>操作</th></tr></thead><tbody id="p-tb"></tbody></table></div></div>
+</div>
+
+<div id="page-costs" class="page-section">
+  <div class="page-header"><div><div class="page-title">成本管理</div></div><button class="btn btn-primary" onclick="openCTM()">＋ 新增成本項目</button></div>
+  <div class="card"><div class="card-title">成本項目模板</div><div class="table-wrap"><table><thead><tr><th>名稱</th><th>類別</th><th>計價</th><th>金額</th><th>說明</th><th>操作</th></tr></thead><tbody id="ct-tb"></tbody></table></div></div>
+</div>
+
+<div id="page-sales" class="page-section">
+  <div class="page-header"><div><div class="page-title">業績 & 人員管理 🔒</div></div>
+    <div style="display:flex;gap:10px;align-items:center"><label class="form-label" style="margin:0">月份：</label><input type="month" class="form-input" id="sales-month" onchange="rSales()" style="width:180px"><button class="btn btn-outline btn-sm" onclick="admLocked=true;showPage('dashboard')">🔒 鎖定</button></div></div>
+  <div class="tabs"><div class="tab active" onclick="showSalesTab('perf')">業務業績</div><div class="tab" onclick="showSalesTab('mfr')">廠商結算</div><div class="tab" onclick="showSalesTab('staff')">人員管理</div></div>
+  <div id="sales-tab-perf"></div>
+  <div id="sales-tab-mfr" style="display:none"></div>
+  <div id="sales-tab-staff" style="display:none"></div>
+</div>
+
+</main>
+</div>
+
+<!-- MODALS (same as before) -->
+<div class="modal-overlay" id="order-modal"><div class="modal" style="max-width:1000px"><div class="modal-header"><div class="modal-title" id="om-t">新增訂單</div><button class="modal-close" onclick="closeM('order-modal')">✕</button></div><div id="o-form"></div></div></div>
+<div class="modal-overlay" id="cust-modal"><div class="modal" style="max-width:600px"><div class="modal-header"><div class="modal-title" id="cm-t">新增客戶</div><button class="modal-close" onclick="closeM('cust-modal')">✕</button></div><div class="form-grid"><div class="form-group"><label class="form-label">名稱 *</label><input class="form-input" id="cm-n"></div><div class="form-group"><label class="form-label">電話</label><input class="form-input" id="cm-p"></div><div class="form-group"><label class="form-label">統編</label><input class="form-input" id="cm-x"></div><div class="form-group full"><label class="form-label">地址</label><input class="form-input" id="cm-a"></div></div><div style="margin-top:20px;display:flex;justify-content:flex-end;gap:10px"><button class="btn btn-outline" onclick="closeM('cust-modal')">取消</button><button class="btn btn-primary" onclick="saveCust()">儲存</button></div></div></div>
+<div class="modal-overlay" id="prod-modal"><div class="modal" style="max-width:640px"><div class="modal-header"><div class="modal-title" id="pm-t">新增款式</div><button class="modal-close" onclick="closeM('prod-modal')">✕</button></div><div class="form-grid"><div class="form-group"><label class="form-label">貨號 *</label><input class="form-input" id="pm-s"></div><div class="form-group"><label class="form-label">名稱 *</label><input class="form-input" id="pm-n"></div><div class="form-group"><label class="form-label">類別</label><select class="form-select" id="pm-c"><option>T-shirt</option><option>大學T</option><option>帽T</option><option>外套</option><option>緊身衣</option><option>短版上衣</option><option>棒球衣</option><option>足球衣</option><option>背心</option><option>褲子</option><option>帽子</option><option>帆布袋</option><option>配件</option><option>其他</option></select></div><div class="form-group"><label class="form-label">單價</label><input class="form-input" type="number" id="pm-pr" value="0"></div><div class="form-group full"><label class="form-label">尺寸（逗號分隔）</label><input class="form-input" id="pm-sz" value="XS,S,M,L,XL,2XL"></div><div class="form-group full"><label class="form-label">顏色</label><div style="display:flex;gap:8px"><input class="form-input" id="pm-ci" placeholder="按 Enter 加入" style="flex:1" onkeydown="if(event.key==='Enter'){event.preventDefault();addPC()}"><button class="btn btn-sm btn-outline" onclick="addPC()">加入</button></div><div id="pm-cc" style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px"></div></div></div><div style="margin-top:20px;display:flex;justify-content:flex-end;gap:10px"><button class="btn btn-outline" onclick="closeM('prod-modal')">取消</button><button class="btn btn-primary" onclick="saveProd()">儲存</button></div></div></div>
+<div class="modal-overlay" id="ct-modal"><div class="modal" style="max-width:600px"><div class="modal-header"><div class="modal-title" id="ctm-t">新增成本項目</div><button class="modal-close" onclick="closeM('ct-modal')">✕</button></div><div class="form-grid"><div class="form-group"><label class="form-label">名稱 *</label><input class="form-input" id="ct-n"></div><div class="form-group"><label class="form-label">類別</label><select class="form-select" id="ct-c"><option>材料</option><option>印刷</option><option>加工</option><option>包裝</option><option>人工</option><option>運輸</option><option>其他</option></select></div><div class="form-group"><label class="form-label">計價</label><select class="form-select" id="ct-pr"><option value="per_piece">每件</option><option value="fixed">固定</option><option value="per_order">每單</option></select></div><div class="form-group"><label class="form-label">金額</label><input class="form-input" type="number" id="ct-a" value="0"></div><div class="form-group full"><label class="form-label">說明</label><input class="form-input" id="ct-nt"></div></div><div style="margin-top:20px;display:flex;justify-content:flex-end;gap:10px"><button class="btn btn-outline" onclick="closeM('ct-modal')">取消</button><button class="btn btn-primary" onclick="saveCT()">儲存</button></div></div></div>
+<div class="modal-overlay" id="preview-modal"><div class="modal" style="max-width:800px"><div class="modal-header"><div class="modal-title">文件預覽</div><div style="display:flex;gap:10px"><button class="btn btn-accent" onclick="exportDoc()">⬇ 匯出 PDF</button><button class="modal-close" onclick="closeM('preview-modal')">✕</button></div></div><div id="prev-c" style="background:#fff;padding:40px;border:1px solid var(--border);border-radius:8px"></div></div></div>
+<div class="modal-overlay" id="paynote-modal"><div class="modal" style="max-width:600px"><div class="modal-header"><div class="modal-title">訂單備註 & 付款紀錄</div><button class="modal-close" onclick="closeM('paynote-modal')">✕</button></div><div id="paynote-form"></div></div></div>
+<div class="modal-overlay" id="adm-modal"><div class="modal" style="max-width:420px;text-align:center;padding:48px 32px"><div style="font-size:48px;margin-bottom:12px">🔒</div><div style="font-size:20px;font-weight:700;margin-bottom:20px">管理員驗證</div><input class="form-input" type="password" id="adm-pw" placeholder="管理員密碼" style="width:100%;text-align:center;letter-spacing:4px;font-size:18px;margin-bottom:8px" onkeydown="if(event.key==='Enter')checkAdm()"><div id="adm-err" style="color:var(--danger);font-size:13px;min-height:20px;margin-bottom:16px"></div><div style="display:flex;gap:10px;justify-content:center"><button class="btn btn-outline" onclick="closeM('adm-modal')">取消</button><button class="btn btn-primary" onclick="checkAdm()">確認</button></div><div style="margin-top:20px;border-top:1px solid var(--border);padding-top:16px;font-size:12px;color:var(--ink-muted)">修改密碼（需舊密碼）<div style="display:flex;gap:6px;margin-top:8px"><input class="form-input" type="password" id="adm-o" placeholder="舊密碼" style="flex:1;font-size:12px;padding:8px"><input class="form-input" type="password" id="adm-nw" placeholder="新密碼" style="flex:1;font-size:12px;padding:8px"><button class="btn btn-sm btn-success" onclick="chgAdmPw()">改</button></div><div id="adm-cm" style="font-size:12px;margin-top:6px;min-height:18px"></div></div></div></div>
+<div class="modal-overlay" id="staff-modal"><div class="modal" style="max-width:500px"><div class="modal-header"><div class="modal-title" id="stm-t">新增業務人員</div><button class="modal-close" onclick="closeM('staff-modal')">✕</button></div><div class="form-grid"><div class="form-group"><label class="form-label">姓名 *</label><input class="form-input" id="st-name"></div><div class="form-group"><label class="form-label">底薪</label><input class="form-input" type="number" id="st-base" value="0"></div><div class="form-group"><label class="form-label">預設抽成 %</label><input class="form-input" type="number" id="st-comm" value="10" min="0" max="100"></div><div class="form-group"><label class="form-label">登入帳號</label><input class="form-input" id="st-user" placeholder="選填"></div><div class="form-group"><label class="form-label">登入密碼</label><input class="form-input" id="st-pass" placeholder="選填"></div></div><div style="margin-top:20px;display:flex;justify-content:flex-end;gap:10px"><button class="btn btn-outline" onclick="closeM('staff-modal')">取消</button><button class="btn btn-primary" onclick="saveStaff()">儲存</button></div></div></div>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+// ===== CONSTANTS FIRST =====
+var DB = 'tela_db_v4', UK = 'tela_users';
+var curUser = null, admLocked = true, db, _eid, _ecid, _epid, _ectid, _estid, _curP, _oi = [], _sc = [], _dimg = '', _pc = [];
+var firebaseReady = false, savingToCloud = false, fsdb = null;
+
+// ===== FIREBASE INIT =====
+try {
+  var firebaseConfig = {
+    apiKey: "AIzaSyDcGIfwA3FosyGt-cWT7t51xho32o4KUnk",
+    authDomain: "tela-4eda7.firebaseapp.com",
+    projectId: "tela-4eda7",
+    storageBucket: "tela-4eda7.firebasestorage.app",
+    messagingSenderId: "1006009215659",
+    appId: "1:1006009215659:web:bc14a9adf4f66d165e25ee",
+    measurementId: "G-3MMHTMK3LL"
+  };
+  if (typeof firebase !== 'undefined') {
+    firebase.initializeApp(firebaseConfig);
+    fsdb = firebase.firestore();
+  }
+} catch(e) { console.warn('Firebase init skipped:', e); }
+
+// Sync status
+var syncBadge = document.getElementById('sync-badge');
+
+function setSyncStatus(status) {
+  if (!syncBadge) return;
+  syncBadge.className = 'sync-badge ' + status;
+  syncBadge.textContent = status === 'online' ? '● 雲端已同步' : status === 'syncing' ? '● 同步中...' : '● 離線模式';
+}
+
+// --- Image store (separate, localStorage only — too large for Firestore) ---
+function saveImage(orderId, dataUrl) { try { localStorage.setItem('img_' + orderId, dataUrl); } catch(e) { console.warn('Image too large for localStorage'); } }
+function getImage(orderId) { return localStorage.getItem('img_' + orderId) || ''; }
+function removeImage(orderId) { localStorage.removeItem('img_' + orderId); }
+
+// --- Users ---
+function getUsers() {
+  const r = localStorage.getItem(UK);
+  if (r) { const u = JSON.parse(r); if (!u.admin) u.admin = { password: 'tela2025', role: 'admin' }; return u; }
+  const d = { admin: { password: 'tela2025', role: 'admin' } };
+  localStorage.setItem(UK, JSON.stringify(d));
+  return d;
+}
+function saveUsers(u) {
+  localStorage.setItem(UK, JSON.stringify(u));
+  if (fsdb) fsdb.collection('tela').doc('users').set(u).catch(function(e) { console.warn('Users sync failed:', e); });
+}
+
+function doLogin() {
+  const u = document.getElementById('login-user').value.trim();
+  const p = document.getElementById('login-pass').value;
+  const us = getUsers();
+  if (!us[u] || us[u].password !== p) { document.getElementById('login-error').textContent = '帳號或密碼錯誤'; return; }
+  curUser = { username: u, ...us[u] };
+  document.getElementById('login-screen').classList.add('hidden');
+  document.getElementById('app').style.display = 'flex';
+  document.getElementById('sidebar-user').textContent = '👤 ' + u + (curUser.role === 'admin' ? ' (管理員)' : ' (業務)');
+  rDash();
+}
+function doLogout() { curUser = null; admLocked = true; document.getElementById('login-screen').classList.remove('hidden'); document.getElementById('app').style.display = 'none'; document.getElementById('login-user').value = ''; document.getElementById('login-pass').value = ''; document.getElementById('login-error').textContent = ''; }
+
+// --- DB ---
+function defStaff(){return[{id:'sf1',name:'Alice',baseSalary:28000,commPct:10},{id:'sf2',name:'Bob',baseSalary:30000,commPct:8},{id:'sf3',name:'Charlie',baseSalary:28000,commPct:10},{id:'sf4',name:'Diana',baseSalary:32000,commPct:12}];}
+function getRepNames(){return db.staffList.map(s=>s.name);}
+function defProds(){return[{id:'p1',sku:'TM-001',name:'240g 短tshirt',category:'T-shirt',price:200,sizes:'XS,S,M,L,XL,2XL',colors:['白']},{id:'p2',sku:'TM-002',name:'水洗240g 短tshirt',category:'T-shirt',price:200,sizes:'XS,S,M,L,XL,2XL',colors:['水洗黑','水洗灰','水洗綠','水洗藍','水洗粉']},{id:'p3',sku:'TM-003',name:'短緊身shirt',category:'緊身衣',price:220,sizes:'XS,S,M,L,XL,2XL',colors:['黑色','白色']},{id:'p4',sku:'TM-004',name:'短版上衣',category:'短版上衣',price:200,sizes:'XS,S,M,L,XL,2XL',colors:['白色','黑色']},{id:'p5',sku:'TM-005',name:'350g大學T',category:'大學T',price:350,sizes:'XS,S,M,L,XL,2XL',colors:['黑色','灰色','米白']},{id:'p6',sku:'TM-006',name:'350g 帽T',category:'帽T',price:400,sizes:'XS,S,M,L,XL,2XL',colors:['黑色','灰色','米白']},{id:'p7',sku:'TM-007',name:'600g連帽外套',category:'外套',price:500,sizes:'XS,S,M,L,XL,2XL',colors:['黑色']},{id:'p8',sku:'TM-008',name:'帆布袋',category:'帆布袋',price:190,sizes:'FREE',colors:['米白','黑色']},{id:'p9',sku:'TM-009',name:'訂製衣領標',category:'配件',price:1000,sizes:'FREE',colors:[]},{id:'p10',sku:'YP-001',name:'短版棒球上衣',category:'棒球衣',price:0,sizes:'XS,S,M,L,XL,2XL',colors:['白色','黑色']},{id:'p11',sku:'YP-002',name:'長袖足球上衣',category:'足球衣',price:0,sizes:'XS,S,M,L,XL,2XL',colors:['白色','黑色']}];}
+function defCT(){return[{id:'ct1',name:'布料成本',category:'材料',pricing:'per_piece',amount:45,note:''},{id:'ct2',name:'熱昇華印刷',category:'印刷',pricing:'per_piece',amount:35,note:''},{id:'ct3',name:'熱轉印印刷',category:'印刷',pricing:'per_piece',amount:25,note:''},{id:'ct4',name:'車縫加工',category:'加工',pricing:'per_piece',amount:30,note:''},{id:'ct5',name:'OPP袋',category:'包裝',pricing:'per_piece',amount:3,note:''},{id:'ct6',name:'紙箱',category:'包裝',pricing:'per_order',amount:80,note:''},{id:'ct7',name:'設計費',category:'其他',pricing:'fixed',amount:500,note:''}];}
+
+function defaultDB(){return{customers:[],products:defProds(),orders:[],costTemplates:defCT(),printMethods:['熱昇華','熱轉印','網版印刷','刺繡','數位直噴'],manufacturers:['冠達布業有限公司','淘寶','阿里巴巴'],staffList:defStaff(),salesReps:[],commissions:{},nextOrderNum:1001,settings:{companyName:'TELA',bankName:'玉山銀行(808) 三重分行0325',bankAccount:'0325-940-004969',accountName:'冠達布業有限公司',defaultNotes:'1. 以上報價未含5%營業稅。\n2. 付款條件：預先支付。\n3. 特殊包裝、包材，價格另計。(OPP袋包裝)\n4. 大貨生產，顏色部份仍有5-10%的正負差。\n5. 下單代表同意TELA在網路上做成品專案分享。'}};}
+
+function ensureDB(d){
+  d.costTemplates=d.costTemplates||defCT();d.commissions=d.commissions||{};
+  d.printMethods=d.printMethods||['熱昇華','熱轉印','網版印刷','刺繡','數位直噴'];
+  d.manufacturers=d.manufacturers||['冠達布業有限公司','淘寶','阿里巴巴'];
+  d.staffList=d.staffList||defStaff();
+  d.products=(d.products||[]).map(p=>({...p,colors:p.colors||[]}));
+  d.orders=d.orders||[];d.customers=d.customers||[];
+  d.salesReps=d.salesReps||[];d.nextOrderNum=d.nextOrderNum||1001;
+  d.settings=d.settings||defaultDB().settings;
+  return d;
+}
+
+function loadDBLocal(){
+  const r=localStorage.getItem(DB);
+  if(r) return ensureDB(JSON.parse(r));
+  return defaultDB();
+}
+
+function save(){
+  var dbCopy = JSON.parse(JSON.stringify(db));
+  dbCopy.orders.forEach(function(o) { if(o.designImage) { saveImage(o.id, o.designImage); o.designImage = ''; } });
+  localStorage.setItem(DB, JSON.stringify(dbCopy));
+  if (!fsdb) return;
+  setSyncStatus('syncing');
+  savingToCloud = true;
+  fsdb.collection('tela').doc('maindb').set(dbCopy).then(function() {
+    setSyncStatus('online');
+    savingToCloud = false;
+  }).catch(function(e) {
+    console.warn('Cloud save failed:', e);
+    setSyncStatus('offline');
+    savingToCloud = false;
+  });
+}
+
+// Load: try Firestore first, fall back to localStorage
+async function initDB() {
+  if (!fsdb) { setSyncStatus('offline'); return; }
+  try {
+    const doc = await fsdb.collection('tela').doc('maindb').get();
+    if (doc.exists) {
+      db = ensureDB(doc.data());
+      // Restore images from localStorage
+      db.orders.forEach(o => { if (!o.designImage) o.designImage = getImage(o.id); });
+      localStorage.setItem(DB, JSON.stringify(db));
+      setSyncStatus('online');
+    } else {
+      // First time: push local data to cloud
+      db = loadDBLocal();
+      db.orders.forEach(o => { if (!o.designImage) o.designImage = getImage(o.id); });
+      save();
+    }
+    // Also sync users
+    const udoc = await fsdb.collection('tela').doc('users').get();
+    if (udoc.exists) { localStorage.setItem(UK, JSON.stringify(udoc.data())); }
+    else { const u = getUsers(); fsdb.collection('tela').doc('users').set(u); }
+
+    firebaseReady = true;
+    // Listen for real-time updates
+    fsdb.collection('tela').doc('maindb').onSnapshot(snap => {
+      if (savingToCloud) return; // Ignore our own writes
+      if (snap.exists) {
+        db = ensureDB(snap.data());
+        db.orders.forEach(o => { if (!o.designImage) o.designImage = getImage(o.id); });
+        localStorage.setItem(DB, JSON.stringify(db));
+        if (!db.salesReps || !db.salesReps.length) db.salesReps = getRepNames();
+        refreshCurrentPage();
+        setSyncStatus('online');
+      }
+    });
+    fsdb.collection('tela').doc('users').onSnapshot(snap => {
+      if (snap.exists) localStorage.setItem(UK, JSON.stringify(snap.data()));
+    });
+  } catch(e) {
+    console.warn('Firebase init failed, using localStorage:', e);
+    db = loadDBLocal();
+    db.orders.forEach(o => { if (!o.designImage) o.designImage = getImage(o.id); });
+    setSyncStatus('offline');
+  }
+  if (!db.salesReps || !db.salesReps.length) db.salesReps = getRepNames();
+}
+
+function refreshCurrentPage() {
+  const active = document.querySelector('.page-section.active');
+  if (!active) return;
+  const id = active.id.replace('page-','');
+  ({dashboard:rDash,orders:rOrders,customers:rCusts,products:rProds,costs:rCTs,sales:rSales}[id]||function(){})();
+}
+
+// ===== START =====
+db = loadDBLocal(); // Immediate load from localStorage
+db.orders.forEach(o => { if (!o.designImage) o.designImage = getImage(o.id); });
+if (!db.salesReps || !db.salesReps.length) db.salesReps = getRepNames();
+initDB(); // Then async Firebase sync
+
+// ===== UI HELPERS =====
+function closeM(id){document.getElementById(id).classList.remove('active');}
+function SL(s){return{pending:'待付款',paid:'已付款',shipped:'已出貨',completed:'已完成'}[s]||'待付款';}
+function showPage(p){document.querySelectorAll('.page-section').forEach(s=>s.classList.remove('active'));document.getElementById('page-'+p).classList.add('active');document.querySelectorAll('.nav-item[data-page]').forEach(n=>n.classList.remove('active'));const nav=document.querySelector(`.nav-item[data-page="${p}"]`);if(nav)nav.classList.add('active');({dashboard:rDash,orders:rOrders,customers:rCusts,products:rProds,costs:rCTs,sales:rSales}[p]||function(){})();}
+
+// ===== ADMIN =====
+function tryShowSales(){if(curUser?.role!=='admin'){alert('僅管理員可查看');return;}if(admLocked){document.getElementById('adm-pw').value='';document.getElementById('adm-err').textContent='';document.getElementById('adm-modal').classList.add('active');setTimeout(()=>document.getElementById('adm-pw').focus(),100);}else showPage('sales');}
+function checkAdm(){const pw=document.getElementById('adm-pw').value,st=localStorage.getItem('tela_admin_pw')||'tela2025';if(pw===st){admLocked=false;closeM('adm-modal');showPage('sales');}else document.getElementById('adm-err').textContent='密碼錯誤';}
+function chgAdmPw(){const o=document.getElementById('adm-o').value,n=document.getElementById('adm-nw').value.trim(),st=localStorage.getItem('tela_admin_pw')||'tela2025';if(o!==st){document.getElementById('adm-cm').innerHTML='<span style="color:var(--danger)">舊密碼錯誤</span>';return;}if(n.length<4){document.getElementById('adm-cm').innerHTML='<span style="color:var(--danger)">至少4位</span>';return;}localStorage.setItem('tela_admin_pw',n);document.getElementById('adm-cm').innerHTML='<span style="color:var(--success)">✓ 已更新</span>';}
+
+// ===== DASHBOARD =====
+function rDash(){const n=new Date(),m=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');document.getElementById('dash-date').textContent=n.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric'});const mo=db.orders.filter(o=>o.date&&o.date.startsWith(m));document.getElementById('s-o').textContent=mo.length;document.getElementById('s-r').textContent='$'+mo.reduce((s,o)=>s+(o.grandTotal||0),0).toLocaleString();document.getElementById('s-p').textContent='$'+mo.reduce((s,o)=>s+((o.grandTotal||0)-(o.totalCost||0)),0).toLocaleString();document.getElementById('s-c').textContent=db.customers.length;document.getElementById('d-tb').innerHTML=db.orders.slice(-8).reverse().map(o=>`<tr><td><strong>${o.orderNum}</strong></td><td>${o.customerName||'-'}</td><td>$${(o.grandTotal||0).toLocaleString()}</td><td>${o.manufacturer||'-'}</td><td><span class="badge badge-${o.status||'pending'}">${SL(o.status)}</span></td><td>${o.salesRep||'-'}</td><td>${o.date||'-'}</td></tr>`).join('');}
+
+// ===== ORDERS =====
+function rOrders(){const q=(document.getElementById('o-search')?.value||'').toLowerCase();let os=db.orders.slice().reverse();if(q)os=os.filter(o=>(o.orderNum||'').toLowerCase().includes(q)||(o.customerName||'').toLowerCase().includes(q)||(o.salesRep||'').toLowerCase().includes(q)||(o.manufacturer||'').toLowerCase().includes(q));document.getElementById('o-tb').innerHTML=os.map(o=>{const p=(o.grandTotal||0)-(o.totalCost||0);const pl=(o.paymentLogs||[]);const lp=pl.length?pl[pl.length-1]:null;return`<tr><td><strong>${o.orderNum}</strong></td><td>${o.customerName||'-'}</td><td>$${(o.grandTotal||0).toLocaleString()}</td><td>$${(o.totalCost||0).toLocaleString()}</td><td class="${p>=0?'profit-positive':'profit-negative'}">$${p.toLocaleString()}</td><td>${o.manufacturer||'-'}</td><td>${o.salesRep||'-'}</td><td><span class="badge badge-${o.status||'pending'}">${SL(o.status)}</span>${lp?`<div class="pay-log">${lp.time}</div>`:''}</td><td>${o.date||'-'}</td><td style="white-space:nowrap"><button class="btn btn-sm btn-outline" onclick="openPayNote('${o.id}')">備註</button> <button class="btn btn-sm btn-outline" onclick="prevInv('${o.id}')">收據</button> <button class="btn btn-sm btn-outline" onclick="prevOF('${o.id}')">訂購單</button> <button class="btn btn-sm btn-outline" onclick="editOrd('${o.id}')">編輯</button> <button class="btn btn-sm btn-danger" onclick="delOrd('${o.id}')">刪除</button></td></tr>`;}).join('');}
+
+function openPayNote(id){const o=db.orders.find(x=>x.id===id);if(!o)return;const logs=(o.paymentLogs||[]).map(l=>`<div class="pay-log-entry"><strong>${l.time}</strong> — 狀態：${SL(l.status)}${l.account?' · 帳號：'+l.account:''}${l.note?' · '+l.note:''}</div>`).join('');document.getElementById('paynote-form').innerHTML=`<div style="margin-bottom:20px"><div style="font-weight:600;margin-bottom:8px">訂單 ${o.orderNum} — ${o.customerName}</div><div style="font-size:13px;color:var(--ink-light)">目前狀態：<span class="badge badge-${o.status||'pending'}">${SL(o.status)}</span></div></div>${logs?`<div style="margin-bottom:20px"><div class="form-label" style="margin-bottom:8px">歷史紀錄</div>${logs}</div>`:''}<div class="section-divider">新增紀錄</div><div class="form-grid"><div class="form-group"><label class="form-label">更新狀態</label><select class="form-select" id="pn-status"><option value="pending" ${o.status==='pending'?'selected':''}>待付款</option><option value="paid" ${o.status==='paid'?'selected':''}>已付款</option><option value="shipped" ${o.status==='shipped'?'selected':''}>已出貨</option><option value="completed" ${o.status==='completed'?'selected':''}>已完成</option></select></div><div class="form-group"><label class="form-label">付款帳號後五碼</label><input class="form-input" id="pn-account" placeholder="例：04969"></div><div class="form-group full"><label class="form-label">備註</label><textarea class="form-textarea" id="pn-note" rows="2" placeholder="例：客人已匯款..."></textarea></div></div><div style="margin-top:20px;display:flex;justify-content:flex-end;gap:10px"><button class="btn btn-outline" onclick="closeM('paynote-modal')">取消</button><button class="btn btn-primary" onclick="savePayNote('${o.id}')">儲存紀錄</button></div>`;document.getElementById('paynote-modal').classList.add('active');}
+function savePayNote(id){const o=db.orders.find(x=>x.id===id);if(!o)return;if(!o.paymentLogs)o.paymentLogs=[];o.paymentLogs.push({time:new Date().toLocaleString('zh-TW'),status:document.getElementById('pn-status').value,account:document.getElementById('pn-account').value.trim(),note:document.getElementById('pn-note').value.trim()});o.status=document.getElementById('pn-status').value;save();closeM('paynote-modal');rOrders();}
+
+function openOM(order){
+  _eid=order?order.id:null;document.getElementById('om-t').textContent=order?'編輯訂單':'新增訂單';
+  const o=order||{customerName:'',customerPhone:'',customerAddress:'',customerTaxId:'',deliveryDate:'',printType:db.printMethods[0]||'',manufacturer:db.manufacturers[0]||'',salesRep:getRepNames()[0]||'',status:'pending',items:[{productId:'',size:'',color:'',qty:1,price:0}],shipping:0,totalCost:0,costBreakdown:[],notes:db.settings.defaultNotes,designDesc:'',designImage:'',includeTax:true};
+  const reps=getRepNames().map(r=>`<option ${o.salesRep===r?'selected':''}>${r}</option>`).join('');
+  const ptOpts=db.printMethods.map(p=>`<option ${o.printType===p?'selected':''}>${p}</option>`).join('');
+  const mfOpts=db.manufacturers.map(m=>`<option ${o.manufacturer===m?'selected':''}>${m}</option>`).join('');
+  const taxOn=o.includeTax!==false;
+  document.getElementById('o-form').innerHTML=`
+    <div class="section-divider">客戶資訊</div>
+    <div class="form-grid"><div class="form-group" style="position:relative"><label class="form-label">客戶名稱 *</label><input class="form-input" id="o-cn" value="${o.customerName}" oninput="showCS(this)"><div class="autocomplete-list" id="cs-l"></div></div><div class="form-group"><label class="form-label">電話</label><input class="form-input" id="o-cp" value="${o.customerPhone||''}"></div><div class="form-group"><label class="form-label">統編</label><input class="form-input" id="o-ct" value="${o.customerTaxId||''}"></div><div class="form-group"><label class="form-label">地址</label><input class="form-input" id="o-ca" value="${o.customerAddress||''}"></div></div>
+    <div class="section-divider" style="margin-top:24px">訂單資訊</div>
+    <div class="form-grid">
+      <div class="form-group"><label class="form-label">預計交期</label><input class="form-input" type="date" id="o-dd" value="${o.deliveryDate||''}"></div>
+      <div class="form-group"><label class="form-label">印刷方式</label><div style="display:flex;gap:6px"><select class="form-select" id="o-pt" style="flex:1">${ptOpts}</select><button class="btn btn-sm btn-outline" onclick="addPM()">＋</button></div></div>
+      <div class="form-group"><label class="form-label">製作廠商</label><div style="display:flex;gap:6px"><select class="form-select" id="o-mf" style="flex:1">${mfOpts}</select><button class="btn btn-sm btn-outline" onclick="addMF()">＋</button></div></div>
+      <div class="form-group"><label class="form-label">業務</label><select class="form-select" id="o-sr">${reps}</select></div>
+      <div class="form-group"><label class="form-label">狀態</label><select class="form-select" id="o-st">${[['pending','待付款'],['paid','已付款'],['shipped','已出貨'],['completed','已完成']].map(([v,l])=>`<option value="${v}" ${o.status===v?'selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="form-group"><label class="form-label">含5%營業稅</label><div class="toggle-switch" onclick="toggleTax()"><div class="toggle-track ${taxOn?'on':''}" id="tax-toggle"><div class="toggle-knob"></div></div><span id="tax-label">${taxOn?'是（開發票）':'否（不開發票）'}</span></div></div>
+    </div>
+    <div class="section-divider" style="margin-top:24px">設計資訊</div>
+    <div class="form-grid"><div class="form-group full"><label class="form-label">設計說明</label><textarea class="form-textarea" id="o-dd2" rows="3" placeholder="描述設計內容...">${o.designDesc||''}</textarea></div><div class="form-group full"><label class="form-label">設計示意圖</label><div class="upload-area" id="upl-a" onclick="document.getElementById('upl-i').click()">${o.designImage?`<img src="${o.designImage}"><button class="upload-remove" onclick="event.stopPropagation();rmImg()">✕</button>`:'<div style="font-size:28px;color:var(--ink-muted)">📁</div><div style="font-size:13px;color:var(--ink-light)">點擊上傳</div>'}</div><input type="file" id="upl-i" accept="image/*" style="display:none" onchange="hUpl(event)"></div></div>
+    <div class="section-divider" style="margin-top:24px">訂購項目</div>
+    <div class="table-wrap order-items-table"><table><thead><tr><th style="width:22%">款式</th><th style="width:10%">尺寸</th><th style="width:10%">顏色</th><th style="width:8%">數量</th><th style="width:10%">單價</th><th style="width:10%">小計</th><th style="width:4%"></th></tr></thead><tbody id="oi-tb"></tbody></table></div>
+    <button class="add-row-btn" onclick="addOI()">＋ 新增項目</button>
+    <div class="form-grid" style="margin-top:20px"><div class="form-group"><label class="form-label">運費</label><input class="form-input" type="number" id="o-sh" value="${o.shipping||0}" oninput="calcT()"></div><div class="form-group"><label class="form-label">含稅總金額</label><input class="form-input" id="o-gt" readonly style="font-weight:700;font-size:16px"></div></div>
+    <div class="section-divider" style="margin-top:24px">成本計算（內部用）</div>
+    <p style="font-size:12px;color:var(--ink-light);margin-bottom:12px">點擊成本項目快速套用</p>
+    <div id="ct-tags" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px"></div>
+    <div class="form-grid"><div class="form-group"><label class="form-label">自動計算</label><input class="form-input" id="o-ac" readonly style="background:var(--surface-alt)"></div><div class="form-group"><label class="form-label">手動覆蓋總成本</label><input class="form-input" type="number" id="o-tc" value="${o.totalCost||0}" oninput="calcT()"></div></div>
+    <div class="form-grid" style="margin-top:8px"><div class="form-group"><label class="form-label">利潤</label><input class="form-input" id="o-pr" readonly style="font-weight:700"></div></div>
+    <div class="section-divider" style="margin-top:24px">備註</div>
+    <div class="form-group"><textarea class="form-textarea" id="o-nt" rows="5">${o.notes||''}</textarea></div>
+    <div style="margin-top:24px;display:flex;justify-content:flex-end;gap:10px"><button class="btn btn-outline" onclick="closeM('order-modal')">取消</button><button class="btn btn-primary" onclick="saveOrd()">儲存訂單</button></div>`;
+  window._taxOn=taxOn;
+  _oi=(o.items||[]).map(i=>({...i}));if(!_oi.length)_oi=[{productId:'',size:'',color:'',qty:1,price:0}];_sc=(o.costBreakdown||[]).map(c=>({...c}));_dimg=o.designImage||'';rOI();rCTags();calcT();document.getElementById('order-modal').classList.add('active');
+}
+
+function toggleTax(){window._taxOn=!window._taxOn;document.getElementById('tax-toggle').classList.toggle('on',window._taxOn);document.getElementById('tax-label').textContent=window._taxOn?'是（開發票）':'否（不開發票）';calcT();}
+function addPM(){const v=prompt('輸入新的印刷方式：');if(!v||!v.trim())return;db.printMethods.push(v.trim());save();const sel=document.getElementById('o-pt');const opt=document.createElement('option');opt.value=v.trim();opt.textContent=v.trim();opt.selected=true;sel.appendChild(opt);}
+function addMF(){const v=prompt('輸入新的廠商名稱：');if(!v||!v.trim())return;db.manufacturers.push(v.trim());save();const sel=document.getElementById('o-mf');const opt=document.createElement('option');opt.value=v.trim();opt.textContent=v.trim();opt.selected=true;sel.appendChild(opt);}
+function hUpl(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{_dimg=ev.target.result;document.getElementById('upl-a').innerHTML=`<img src="${ev.target.result}"><button class="upload-remove" onclick="event.stopPropagation();rmImg()">✕</button>`;};r.readAsDataURL(f);}
+function rmImg(){_dimg='';document.getElementById('upl-a').innerHTML='<div style="font-size:28px;color:var(--ink-muted)">📁</div><div style="font-size:13px;color:var(--ink-light)">點擊上傳</div>';document.getElementById('upl-i').value='';}
+function rCTags(){const a=document.getElementById('ct-tags');if(!a)return;const pl={per_piece:'/件',fixed:'固定',per_order:'/單'};a.innerHTML=db.costTemplates.map(ct=>{const sel=_sc.find(c=>c.tid===ct.id);return`<div class="cost-tag ${sel?'selected':''}" onclick="togCT('${ct.id}')">${sel?'✓ ':''}${ct.name} — $${ct.amount}${pl[ct.pricing]||''}</div>`;}).join('');calcAC();}
+function togCT(id){const i=_sc.findIndex(c=>c.tid===id);if(i>=0)_sc.splice(i,1);else{const ct=db.costTemplates.find(c=>c.id===id);if(ct)_sc.push({tid:ct.id,name:ct.name,pricing:ct.pricing,amount:ct.amount});}rCTags();}
+function calcAC(){const tq=_oi.reduce((s,i)=>s+(i.qty||0),0);let a=0;_sc.forEach(c=>{a+=c.pricing==='per_piece'?c.amount*tq:c.amount;});const el=document.getElementById('o-ac');if(el)el.value='$'+a.toLocaleString();const m=document.getElementById('o-tc');if(m&&(+m.value===0||m.value===''))m.value=a;calcT();}
+function rOI(){document.getElementById('oi-tb').innerHTML=_oi.map((item,i)=>{const prod=db.products.find(p=>p.id===item.productId);const sizes=prod?prod.sizes.split(','):[];const colors=prod?(prod.colors||[]):[];const sub=(item.qty||0)*(item.price||0);const hc=item.color&&!colors.includes(item.color)&&item.color!=='';return`<tr><td><select onchange="oIPC(${i},this.value)"><option value="">--</option>${db.products.map(p=>`<option value="${p.id}" ${item.productId===p.id?'selected':''}>${p.sku} - ${p.name}</option>`).join('')}</select></td><td><select onchange="_oi[${i}].size=this.value"><option value="">--</option>${sizes.map(s=>`<option value="${s}" ${item.size===s?'selected':''}>${s}</option>`).join('')}</select></td><td><select onchange="oCC(${i},this.value)"><option value="">--</option>${colors.map(c=>`<option value="${c}" ${item.color===c?'selected':''}>${c}</option>`).join('')}<option value="__c" ${hc?'selected':''}>自訂</option></select>${hc?`<input value="${item.color}" style="margin-top:4px" onchange="_oi[${i}].color=this.value">`:''}</td><td><input type="number" value="${item.qty||0}" min="0" onchange="_oi[${i}].qty=+this.value;calcT();rCTags()"></td><td><input type="number" value="${item.price||0}" min="0" onchange="_oi[${i}].price=+this.value;calcT()"></td><td style="font-weight:600;font-family:'Space Mono',monospace;font-size:13px">$${sub.toLocaleString()}</td><td><button class="remove-row" onclick="rmOI(${i})">✕</button></td></tr>`;}).join('');}
+function oIPC(i,id){const p=db.products.find(x=>x.id===id);_oi[i].productId=id;_oi[i].price=p?p.price:0;_oi[i].size='';_oi[i].color='';rOI();calcT();}
+function oCC(i,v){if(v==='__c'){_oi[i].color='自訂';rOI();}else _oi[i].color=v;}
+function addOI(){_oi.push({productId:'',size:'',color:'',qty:1,price:0});rOI();}
+function rmOI(i){if(_oi.length<=1)return;_oi.splice(i,1);rOI();calcT();rCTags();}
+function calcT(){const sub=_oi.reduce((s,i)=>s+(i.qty||0)*(i.price||0),0);const tax=window._taxOn?Math.round(sub*.05):0;const sh=+(document.getElementById('o-sh')?.value||0);const gt=sub+tax+sh;const tc=+(document.getElementById('o-tc')?.value||0);const pr=gt-tc;const g=document.getElementById('o-gt');if(g)g.value='$'+gt.toLocaleString()+(window._taxOn?' (含稅)':' (未稅)');const p=document.getElementById('o-pr');if(p){p.value='$'+pr.toLocaleString();p.style.color=pr>=0?'var(--success)':'var(--danger)';}}
+function saveOrd(){const name=document.getElementById('o-cn').value.trim();if(!name){alert('請填寫客戶名稱');return;}const sub=_oi.reduce((s,i)=>s+(i.qty||0)*(i.price||0),0);const tax=window._taxOn?Math.round(sub*.05):0;const sh=+(document.getElementById('o-sh').value||0),gt=sub+tax+sh,tc=+(document.getElementById('o-tc').value||0);const d={customerName:name,customerPhone:document.getElementById('o-cp').value,customerTaxId:document.getElementById('o-ct').value,customerAddress:document.getElementById('o-ca').value,deliveryDate:document.getElementById('o-dd').value,printType:document.getElementById('o-pt').value,manufacturer:document.getElementById('o-mf').value,salesRep:document.getElementById('o-sr').value,status:document.getElementById('o-st').value,items:_oi.filter(i=>i.productId),shipping:sh,subtotal:sub,tax,grandTotal:gt,totalCost:tc,includeTax:window._taxOn,costBreakdown:_sc,designDesc:document.getElementById('o-dd2').value,designImage:_dimg,notes:document.getElementById('o-nt').value};if(_eid){const i=db.orders.findIndex(o=>o.id===_eid);if(i>=0){const old=db.orders[i];db.orders[i]={...old,...d,paymentLogs:old.paymentLogs||[]};}}else{d.id='o'+Date.now();d.orderNum='TELA-'+String(db.nextOrderNum).padStart(4,'0');d.date=new Date().toISOString().slice(0,10);d.paymentLogs=[];db.nextOrderNum++;db.orders.push(d);}if(!db.customers.find(c=>c.name===name))db.customers.push({id:'c'+Date.now(),name,phone:d.customerPhone,address:d.customerAddress,taxId:d.customerTaxId});save();closeM('order-modal');rOrders();}
+function editOrd(id){const o=db.orders.find(x=>x.id===id);if(o)openOM(o);}
+function delOrd(id){if(!confirm('確定？'))return;removeImage(id);db.orders=db.orders.filter(o=>o.id!==id);save();rOrders();}
+function showCS(inp){const v=inp.value.toLowerCase(),l=document.getElementById('cs-l');if(!v){l.style.display='none';return;}const m=db.customers.filter(c=>c.name.toLowerCase().includes(v));if(!m.length){l.style.display='none';return;}l.innerHTML=m.map(c=>`<div class="autocomplete-item" onclick="selC('${c.id}')">${c.name} — ${c.phone||''}</div>`).join('');l.style.display='block';}
+function selC(id){const c=db.customers.find(x=>x.id===id);if(!c)return;document.getElementById('o-cn').value=c.name;document.getElementById('o-cp').value=c.phone||'';document.getElementById('o-ct').value=c.taxId||'';document.getElementById('o-ca').value=c.address||'';document.getElementById('cs-l').style.display='none';}
+
+// ===== CUSTOMERS =====
+function rCusts(){document.getElementById('c-tb').innerHTML=db.customers.map(c=>{const n=db.orders.filter(o=>o.customerName===c.name).length;return`<tr><td><strong>${c.name}</strong></td><td>${c.phone||'-'}</td><td>${c.address||'-'}</td><td>${c.taxId||'-'}</td><td>${n}</td><td><button class="btn btn-sm btn-outline" onclick="editCust('${c.id}')">編輯</button> <button class="btn btn-sm btn-danger" onclick="delCust('${c.id}')">刪除</button></td></tr>`;}).join('');}
+function openCM(c){_ecid=c?c.id:null;document.getElementById('cm-t').textContent=c?'編輯':'新增';document.getElementById('cm-n').value=c?c.name:'';document.getElementById('cm-p').value=c?(c.phone||''):'';document.getElementById('cm-x').value=c?(c.taxId||''):'';document.getElementById('cm-a').value=c?(c.address||''):'';document.getElementById('cust-modal').classList.add('active');}
+function saveCust(){const n=document.getElementById('cm-n').value.trim();if(!n)return alert('請填寫');const d={name:n,phone:document.getElementById('cm-p').value,taxId:document.getElementById('cm-x').value,address:document.getElementById('cm-a').value};if(_ecid){const i=db.customers.findIndex(c=>c.id===_ecid);if(i>=0)db.customers[i]={...db.customers[i],...d};}else{d.id='c'+Date.now();db.customers.push(d);}save();closeM('cust-modal');rCusts();}
+function editCust(id){openCM(db.customers.find(x=>x.id===id));}
+function delCust(id){if(!confirm('確定？'))return;db.customers=db.customers.filter(c=>c.id!==id);save();rCusts();}
+
+// ===== PRODUCTS =====
+function rProds(){document.getElementById('p-tb').innerHTML=db.products.map(p=>{const ch=(p.colors||[]).map(c=>`<span style="display:inline-block;padding:2px 8px;background:var(--surface-alt);border:1px solid var(--border);border-radius:12px;font-size:11px;margin:1px">${c}</span>`).join(' ');return`<tr><td><code style="background:var(--surface-alt);padding:2px 8px;border-radius:4px">${p.sku}</code></td><td><strong>${p.name}</strong></td><td>${p.category}</td><td>$${p.price}</td><td>${p.sizes}</td><td>${ch||'-'}</td><td><button class="btn btn-sm btn-outline" onclick="editProd('${p.id}')">編輯</button> <button class="btn btn-sm btn-danger" onclick="delProd('${p.id}')">刪除</button></td></tr>`;}).join('');}
+function openPM(p){_epid=p?p.id:null;document.getElementById('pm-t').textContent=p?'編輯':'新增';document.getElementById('pm-s').value=p?p.sku:'';document.getElementById('pm-n').value=p?p.name:'';document.getElementById('pm-c').value=p?p.category:'T-shirt';document.getElementById('pm-pr').value=p?p.price:0;document.getElementById('pm-sz').value=p?p.sizes:'XS,S,M,L,XL,2XL';_pc=p&&p.colors?[...p.colors]:[];rPCC();document.getElementById('prod-modal').classList.add('active');}
+function addPC(){const i=document.getElementById('pm-ci'),v=i.value.trim();if(!v||_pc.includes(v))return;_pc.push(v);i.value='';rPCC();}
+function rPCC(){document.getElementById('pm-cc').innerHTML=_pc.map((c,i)=>`<span class="color-chip">${c} <span class="remove-chip" onclick="_pc.splice(${i},1);rPCC()">✕</span></span>`).join('');}
+function saveProd(){const s=document.getElementById('pm-s').value.trim(),n=document.getElementById('pm-n').value.trim();if(!s||!n)return alert('請填寫');const d={sku:s,name:n,category:document.getElementById('pm-c').value,price:+document.getElementById('pm-pr').value,sizes:document.getElementById('pm-sz').value,colors:[..._pc]};if(_epid){const i=db.products.findIndex(p=>p.id===_epid);if(i>=0)db.products[i]={...db.products[i],...d};}else{d.id='p'+Date.now();db.products.push(d);}save();closeM('prod-modal');rProds();}
+function editProd(id){openPM(db.products.find(x=>x.id===id));}
+function delProd(id){if(!confirm('確定？'))return;db.products=db.products.filter(p=>p.id!==id);save();rProds();}
+
+// ===== COST TEMPLATES =====
+function rCTs(){const pl={per_piece:'每件',fixed:'固定',per_order:'每單'};document.getElementById('ct-tb').innerHTML=db.costTemplates.map(ct=>`<tr><td><strong>${ct.name}</strong></td><td>${ct.category}</td><td>${pl[ct.pricing]||ct.pricing}</td><td>$${ct.amount}</td><td style="font-size:13px;color:var(--ink-light)">${ct.note||'-'}</td><td><button class="btn btn-sm btn-outline" onclick="editCTpl('${ct.id}')">編輯</button> <button class="btn btn-sm btn-danger" onclick="delCTpl('${ct.id}')">刪除</button></td></tr>`).join('');}
+function openCTM(ct){_ectid=ct?ct.id:null;document.getElementById('ctm-t').textContent=ct?'編輯':'新增';document.getElementById('ct-n').value=ct?ct.name:'';document.getElementById('ct-c').value=ct?ct.category:'材料';document.getElementById('ct-pr').value=ct?ct.pricing:'per_piece';document.getElementById('ct-a').value=ct?ct.amount:0;document.getElementById('ct-nt').value=ct?(ct.note||''):'';document.getElementById('ct-modal').classList.add('active');}
+function saveCT(){const n=document.getElementById('ct-n').value.trim();if(!n)return alert('請填寫');const d={name:n,category:document.getElementById('ct-c').value,pricing:document.getElementById('ct-pr').value,amount:+document.getElementById('ct-a').value,note:document.getElementById('ct-nt').value};if(_ectid){const i=db.costTemplates.findIndex(c=>c.id===_ectid);if(i>=0)db.costTemplates[i]={...db.costTemplates[i],...d};}else{d.id='ct'+Date.now();db.costTemplates.push(d);}save();closeM('ct-modal');rCTs();}
+function editCTpl(id){openCTM(db.costTemplates.find(x=>x.id===id));}
+function delCTpl(id){if(!confirm('確定？'))return;db.costTemplates=db.costTemplates.filter(c=>c.id!==id);save();rCTs();}
+
+// ===== SALES TABS =====
+function showSalesTab(t){['perf','mfr','staff'].forEach(k=>{document.getElementById('sales-tab-'+k).style.display=k===t?'block':'none';});document.querySelectorAll('#page-sales .tab').forEach((el,i)=>{el.classList.toggle('active',['perf','mfr','staff'][i]===t);});if(t==='perf')rSalesPerf();if(t==='mfr')rSalesMfr();if(t==='staff')rStaffTab();}
+function rSales(){rSalesPerf();rSalesMfr();rStaffTab();}
+
+function rSalesPerf(){
+  const mi=document.getElementById('sales-month');if(!mi.value){const n=new Date();mi.value=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0');}
+  const month=mi.value,mo=db.orders.filter(o=>o.date&&o.date.startsWith(month));
+  const rm={};db.staffList.forEach(s=>{rm[s.name]={orders:[],rev:0,cost:0,profit:0,staff:s};});
+  mo.forEach(o=>{const r=o.salesRep||'未指定';if(!rm[r])rm[r]={orders:[],rev:0,cost:0,profit:0,staff:null};rm[r].orders.push(o);rm[r].rev+=o.grandTotal||0;rm[r].cost+=o.totalCost||0;rm[r].profit+=(o.grandTotal||0)-(o.totalCost||0);});
+  const tR=mo.reduce((s,o)=>s+(o.grandTotal||0),0),tP=mo.reduce((s,o)=>s+((o.grandTotal||0)-(o.totalCost||0)),0);
+  let h=`<div class="stats-row" style="grid-template-columns:repeat(3,1fr)"><div class="stat-card"><div class="stat-label">訂單數</div><div class="stat-value">${mo.length}</div></div><div class="stat-card"><div class="stat-label">總營收</div><div class="stat-value">$${tR.toLocaleString()}</div></div><div class="stat-card"><div class="stat-label">總利潤</div><div class="stat-value ${tP>=0?'profit-positive':'profit-negative'}">$${tP.toLocaleString()}</div></div></div>
+  <div class="card"><div class="card-title">業務業績 & 薪資</div><div class="table-wrap"><table><thead><tr><th>業務</th><th>底薪</th><th>訂單</th><th>營收</th><th>利潤</th><th>抽成%</th><th>獎金</th><th style="background:var(--accent-light)">總薪</th><th>匯出</th></tr></thead><tbody>`;
+  Object.entries(rm).sort((a,b)=>b[1].rev-a[1].rev).forEach(([rep,d],idx)=>{const staff=d.staff;const base=staff?staff.baseSalary:0;const cp=staff?staff.commPct:10;const ck=month+'_'+rep;const cPct=db.commissions[ck]!==undefined?db.commissions[ck]:cp;const bonus=Math.round(d.profit*cPct/100);const repE=encodeURIComponent(rep);const ckE=encodeURIComponent(ck);h+=`<tr><td><strong>${rep}</strong></td><td>$${base.toLocaleString()}</td><td>${d.orders.length}</td><td>$${d.rev.toLocaleString()}</td><td class="${d.profit>=0?'profit-positive':'profit-negative'}">$${d.profit.toLocaleString()}</td><td><input type="number" value="${cPct}" min="0" max="100" style="width:60px;padding:5px;border:1.5px solid var(--border);border-radius:6px;font-size:13px;text-align:center" onchange="db.commissions[decodeURIComponent('${ckE}')]=+this.value;save();rSalesPerf()">%</td><td style="color:var(--accent);font-weight:600">$${bonus.toLocaleString()}</td><td style="font-weight:700;font-size:15px;background:var(--accent-light)">$${(base+bonus).toLocaleString()}</td><td><button class="btn btn-sm btn-outline" onclick="exportCSV('${month}',decodeURIComponent('${repE}'))">⬇</button></td></tr>`;});
+  h+='</tbody></table></div></div>';
+  document.getElementById('sales-tab-perf').innerHTML=h;
+}
+
+function rSalesMfr(){
+  const month=document.getElementById('sales-month').value,mo=db.orders.filter(o=>o.date&&o.date.startsWith(month));
+  const mm={};mo.forEach(o=>{const m=o.manufacturer||'未指定';if(!mm[m])mm[m]={orders:[],total:0,cost:0};mm[m].orders.push(o);mm[m].total+=o.grandTotal||0;mm[m].cost+=o.totalCost||0;});
+  let h=`<div class="card"><div class="card-title">廠商月結算</div><div class="table-wrap"><table><thead><tr><th>廠商</th><th>訂單數</th><th>營收</th><th>應付成本</th><th>匯出</th></tr></thead><tbody>`;
+  Object.entries(mm).sort((a,b)=>b[1].cost-a[1].cost).forEach(([mfr,d])=>{const mfrE=encodeURIComponent(mfr);h+=`<tr><td><strong>${mfr}</strong></td><td>${d.orders.length}</td><td>$${d.total.toLocaleString()}</td><td style="font-weight:700;color:var(--danger)">$${d.cost.toLocaleString()}</td><td><button class="btn btn-sm btn-outline" onclick="exportMfrCSV('${month}',decodeURIComponent('${mfrE}'))">⬇ CSV</button></td></tr>`;});
+  h+='</tbody></table></div></div>';
+  Object.entries(mm).forEach(([mfr,d])=>{h+=`<div class="card"><div class="card-title">${mfr} — 明細</div><div class="table-wrap"><table><thead><tr><th>編號</th><th>客戶</th><th>業務</th><th>營收</th><th>成本</th><th>日期</th></tr></thead><tbody>`;d.orders.forEach(o=>{h+=`<tr><td>${o.orderNum}</td><td>${o.customerName}</td><td>${o.salesRep||'-'}</td><td>$${(o.grandTotal||0).toLocaleString()}</td><td>$${(o.totalCost||0).toLocaleString()}</td><td>${o.date}</td></tr>`;});h+='</tbody></table></div></div>';});
+  document.getElementById('sales-tab-mfr').innerHTML=h;
+}
+
+function rStaffTab(){
+  let h=`<div class="card"><div class="card-title">業務人員管理</div><div style="margin-bottom:16px"><button class="btn btn-primary" onclick="openStaffM()">＋ 新增業務</button></div><div class="table-wrap"><table><thead><tr><th>姓名</th><th>底薪</th><th>抽成%</th><th>帳號</th><th>操作</th></tr></thead><tbody>`;
+  db.staffList.forEach(s=>{const us=getUsers();const uname=Object.entries(us).find(([k,v])=>v.staffId===s.id);h+=`<tr><td><strong>${s.name}</strong></td><td>$${(s.baseSalary||0).toLocaleString()}</td><td>${s.commPct||0}%</td><td>${uname?uname[0]:'—'}</td><td><button class="btn btn-sm btn-outline" onclick="editStaff('${s.id}')">編輯</button> <button class="btn btn-sm btn-danger" onclick="delStaff('${s.id}')">刪除</button></td></tr>`;});
+  h+='</tbody></table></div></div>';
+  document.getElementById('sales-tab-staff').innerHTML=h;
+}
+
+function openStaffM(s){_estid=s?s.id:null;document.getElementById('stm-t').textContent=s?'編輯':'新增';document.getElementById('st-name').value=s?s.name:'';document.getElementById('st-base').value=s?s.baseSalary:0;document.getElementById('st-comm').value=s?s.commPct:10;const us=getUsers();const ue=s?Object.entries(us).find(([k,v])=>v.staffId===s.id):null;document.getElementById('st-user').value=ue?ue[0]:'';document.getElementById('st-pass').value=ue?ue[1].password:'';document.getElementById('staff-modal').classList.add('active');}
+function saveStaff(){const name=document.getElementById('st-name').value.trim();if(!name)return alert('請填寫');const d={name,baseSalary:+document.getElementById('st-base').value,commPct:+document.getElementById('st-comm').value};const un=document.getElementById('st-user').value.trim(),up=document.getElementById('st-pass').value;if(_estid){const i=db.staffList.findIndex(s=>s.id===_estid);if(i>=0){const old=db.staffList[i].name;db.staffList[i]={...db.staffList[i],...d};if(old!==name)db.orders.forEach(o=>{if(o.salesRep===old)o.salesRep=name;});}}else{d.id='sf'+Date.now();db.staffList.push(d);}if(un){const us=getUsers();if(_estid){const old=Object.entries(us).find(([k,v])=>v.staffId===_estid);if(old&&old[0]!==un)delete us[old[0]];}us[un]={password:up||un,role:'sales',staffId:d.id||_estid};saveUsers(us);}db.salesReps=getRepNames();save();closeM('staff-modal');rStaffTab();rSalesPerf();}
+function editStaff(id){openStaffM(db.staffList.find(s=>s.id===id));}
+function delStaff(id){if(!confirm('確定？'))return;const s=db.staffList.find(x=>x.id===id);db.staffList=db.staffList.filter(x=>x.id!==id);if(s){const us=getUsers();Object.entries(us).forEach(([k,v])=>{if(v.staffId===id)delete us[k];});saveUsers(us);}db.salesReps=getRepNames();save();rStaffTab();}
+
+function exportCSV(month,rep){const orders=db.orders.filter(o=>o.date&&o.date.startsWith(month)&&o.salesRep===rep);let csv='\uFEFF訂單編號,客戶,廠商,含稅總額,成本,利潤,日期\n';orders.forEach(o=>{csv+=`${o.orderNum},${o.customerName},${o.manufacturer||''},${o.grandTotal||0},${o.totalCost||0},${(o.grandTotal||0)-(o.totalCost||0)},${o.date}\n`;});const staff=db.staffList.find(s=>s.name===rep);const base=staff?staff.baseSalary:0;const tp=orders.reduce((s,o)=>s+((o.grandTotal||0)-(o.totalCost||0)),0);const ck=month+'_'+rep,cp=db.commissions[ck]!==undefined?db.commissions[ck]:(staff?staff.commPct:10);csv+=`\n底薪,${base}\n抽成%,${cp}%\n獎金,${Math.round(tp*cp/100)}\n總薪,${base+Math.round(tp*cp/100)}\n`;dlCSV(csv,`TELA_${rep}_${month}.csv`);}
+function exportMfrCSV(month,mfr){const orders=db.orders.filter(o=>o.date&&o.date.startsWith(month)&&o.manufacturer===mfr);let csv='\uFEFF訂單編號,客戶,業務,營收,成本,日期\n';orders.forEach(o=>{csv+=`${o.orderNum},${o.customerName},${o.salesRep||''},${o.grandTotal||0},${o.totalCost||0},${o.date}\n`;});csv+=`\n應付總計,,,${orders.reduce((s,o)=>s+(o.totalCost||0),0)}\n`;dlCSV(csv,`TELA_${mfr}_${month}.csv`);}
+function dlCSV(csv,name){const b=new Blob([csv],{type:'text/csv;charset=utf-8;'});const u=URL.createObjectURL(b);const a=document.createElement('a');a.href=u;a.download=name;a.click();URL.revokeObjectURL(u);}
+
+// ===== PREVIEW =====
+function prevInv(id){const o=db.orders.find(x=>x.id===id);if(!o)return;_curP=o;const items=o.items.map(it=>{const p=db.products.find(x=>x.id===it.productId);const nm=p?p.name:'—';const s=(it.qty||0)*(it.price||0);return`<tr><td style="padding:12px 16px;border-bottom:1px solid #E5E2DC">${nm}${it.color?' / '+it.color:''}${it.size?' / '+it.size:''}</td><td style="padding:12px 16px;border-bottom:1px solid #E5E2DC;text-align:center">${it.qty}</td><td style="padding:12px 16px;border-bottom:1px solid #E5E2DC;text-align:right">$${(it.price||0).toLocaleString()}</td><td style="padding:12px 16px;border-bottom:1px solid #E5E2DC;text-align:right">$${s.toLocaleString()}</td></tr>`;}).join('');const notes=(o.notes||'').split('\n').map(l=>`<div style="margin-bottom:3px">${l}</div>`).join('');const taxRow=o.includeTax!==false?`<tr><td style="padding:8px 16px;font-weight:600">稅(5%)</td><td style="padding:8px 16px;text-align:right">$${(o.tax||0).toLocaleString()}</td></tr>`:'';document.getElementById('prev-c').innerHTML=`<div style="font-family:'Noto Sans TC','DM Sans',sans-serif;color:#1A1A1A;max-width:700px;margin:0 auto" id="pi"><div style="display:flex;justify-content:space-between;margin-bottom:30px"><div style="font-size:36px;font-weight:900;letter-spacing:3px;font-family:'DM Sans',sans-serif">INVOICE</div><div style="text-align:right"><div style="font-weight:700">INVOICE NO.</div><div>${o.orderNum}</div><div style="margin-top:2px">${o.date}</div></div></div><div style="font-size:13px;line-height:1.8;margin-bottom:24px"><div style="font-weight:700">客戶資訊</div><div>名字：${o.customerName}</div><div>電話：${o.customerPhone||''}</div><div>收件地址：${o.customerAddress||''}</div>${o.customerTaxId?`<div>統一編號：${o.customerTaxId}</div>`:''}<div>預計交期：${o.deliveryDate||''}</div></div><table style="width:100%;border-collapse:collapse;font-size:14px;margin-bottom:8px"><thead><tr style="border-top:3px solid #C0392B;border-bottom:1px solid #E5E2DC"><th style="padding:12px 16px;text-align:left">訂購內容</th><th style="padding:12px 16px;text-align:center">數量</th><th style="padding:12px 16px;text-align:right">單價</th><th style="padding:12px 16px;text-align:right">總金額</th></tr></thead><tbody>${items}</tbody></table><div style="display:flex;justify-content:flex-end"><table style="font-size:14px;border-collapse:collapse;width:280px"><tr style="border-top:1px solid #E5E2DC"><td style="padding:8px 16px;font-weight:600">總金額</td><td style="padding:8px 16px;text-align:right">$${(o.subtotal||0).toLocaleString()}</td></tr>${taxRow}<tr><td style="padding:8px 16px;font-weight:600">運費</td><td style="padding:8px 16px;text-align:right">$${(o.shipping||0).toLocaleString()}</td></tr><tr style="border-top:2px solid #1A1A1A"><td style="padding:10px 16px;font-weight:700;font-size:15px">${o.includeTax!==false?'含稅總金額':'總金額（未稅）'}</td><td style="padding:10px 16px;text-align:right;font-weight:700;font-size:15px">$${(o.grandTotal||0).toLocaleString()}</td></tr></table></div><div style="display:flex;justify-content:space-between;margin-top:32px;font-size:13px;line-height:1.8"><div><div style="font-weight:700">付款方式</div><div>戶名：${db.settings.accountName}</div><div>銀行：${db.settings.bankName}</div><div>帳號：${db.settings.bankAccount}</div><div>匯款後請提供帳號後五碼</div></div><div style="max-width:320px"><div style="font-weight:700">NOTES</div>${notes}</div></div><div style="text-align:right;margin-top:32px"><div style="font-weight:900;font-size:20px;letter-spacing:3px;font-family:'DM Sans',sans-serif">TELA</div><div style="font-size:11px;color:#6B6B6B">from fabric to story</div></div><div style="display:flex;justify-content:space-between;margin-top:48px;padding-top:20px;border-top:1px solid #E5E2DC"><div style="flex:1;text-align:center"><div style="font-size:13px;font-weight:700;margin-bottom:8px">買方簽章</div><div style="font-size:13px;margin-bottom:40px">${o.customerName}</div><div style="border-top:1px solid #1A1A1A;width:200px;margin:0 auto;padding-top:8px;font-size:11px;color:#999">簽名 / 蓋章</div></div><div style="flex:1;text-align:center"><div style="font-size:13px;font-weight:700;margin-bottom:8px">賣方簽章</div><div style="font-size:13px;margin-bottom:40px">TELA Taiwan</div><div style="border-top:1px solid #1A1A1A;width:200px;margin:0 auto;padding-top:8px;font-size:11px;color:#999">簽名 / 蓋章</div></div></div></div>`;document.getElementById('preview-modal').classList.add('active');}
+
+function prevOF(id){const o=db.orders.find(x=>x.id===id);if(!o)return;_curP=o;
+  let ih='';o.items.forEach(function(it){const p=db.products.find(function(x){return x.id===it.productId});const nm=p?p.name:'—';const sku=p?p.sku:'';const sub=(it.qty||0)*(it.price||0);ih+='<tr><td style="padding:10px;border:1px solid #ccc;font-size:13px">'+sku+'</td><td style="padding:10px;border:1px solid #ccc;font-size:13px">'+nm+'</td><td style="padding:10px;border:1px solid #ccc;text-align:center;font-size:13px">'+(it.size||'')+'</td><td style="padding:10px;border:1px solid #ccc;text-align:center;font-size:13px">'+(it.color||'')+'</td><td style="padding:10px;border:1px solid #ccc;text-align:center;font-size:13px">'+(it.qty||0)+'</td><td style="padding:10px;border:1px solid #ccc;text-align:right;font-size:13px">$'+(it.price||0).toLocaleString()+'</td><td style="padding:10px;border:1px solid #ccc;text-align:right;font-size:13px">$'+sub.toLocaleString()+'</td></tr>';});
+  var imgB=o.designImage?'<div style="text-align:center;padding:20px;background:#fafafa"><img src="'+o.designImage+'" style="max-width:100%;max-height:300px;border-radius:8px;border:1px solid #ddd"></div>':'';
+  var descB=o.designDesc?'<div style="padding:14px 20px;font-size:13px;line-height:1.7;border-top:1px solid #eee"><strong style="color:#1B4D6E">設計說明：</strong>'+o.designDesc+'</div>':'';
+  var taxRow2=o.includeTax!==false?'<tr style="background:#f0f0f0"><td colspan="6" style="padding:10px 16px;border:1px solid #ccc;font-weight:600">稅 5%</td><td style="padding:10px 16px;border:1px solid #ccc;text-align:right">$'+(o.tax||0).toLocaleString()+'</td></tr>':'';
+  var shipRow=o.shipping?'<tr style="background:#f0f0f0"><td colspan="6" style="padding:10px 16px;border:1px solid #ccc;font-weight:600">運費</td><td style="padding:10px 16px;border:1px solid #ccc;text-align:right">$'+(o.shipping||0).toLocaleString()+'</td></tr>':'';
+  document.getElementById('prev-c').innerHTML='<div style="font-family:\'Noto Sans TC\',\'DM Sans\',sans-serif;color:#1A1A1A;max-width:750px;margin:0 auto" id="pi"><div style="background:#1B4D6E;color:white;padding:20px 28px;border-radius:8px 8px 0 0;display:flex;justify-content:space-between;align-items:center"><div style="font-size:24px;font-weight:900;letter-spacing:2px">TELA 訂購單</div><div style="text-align:right"><div style="font-size:22px;font-weight:700;font-family:\'DM Sans\',sans-serif;letter-spacing:3px;font-style:italic">TELA</div><div style="font-size:11px;opacity:.7">'+o.orderNum+' · '+(o.printType||'')+'</div></div></div><div style="border:2px solid #1B4D6E;border-top:none">'+imgB+descB+'<table style="width:100%;border-collapse:collapse"><thead><tr style="background:#1B4D6E;color:white"><th style="padding:10px;border:1px solid rgba(255,255,255,.3)">貨號</th><th style="padding:10px;border:1px solid rgba(255,255,255,.3)">品名</th><th style="padding:10px;border:1px solid rgba(255,255,255,.3)">尺寸</th><th style="padding:10px;border:1px solid rgba(255,255,255,.3)">顏色</th><th style="padding:10px;border:1px solid rgba(255,255,255,.3)">數量</th><th style="padding:10px;border:1px solid rgba(255,255,255,.3)">單價</th><th style="padding:10px;border:1px solid rgba(255,255,255,.3)">總價</th></tr></thead><tbody>'+ih+'</tbody></table><table style="width:100%;border-collapse:collapse;margin-top:-1px">'+taxRow2+shipRow+'<tr style="background:#f0f0f0"><td colspan="6" style="padding:10px 16px;border:1px solid #ccc;font-weight:700;font-size:15px">總價格</td><td style="padding:10px 16px;border:1px solid #ccc;text-align:right;font-weight:700;font-size:15px">$'+(o.grandTotal||0).toLocaleString()+'</td></tr></table><div style="display:flex;padding:20px;gap:40px;border-top:1px solid #ccc"><div style="flex:1;font-size:13px;line-height:1.8"><div style="font-weight:700">設計資料</div><div>印刷方式：'+(o.printType||'')+'</div><div>廠商：'+(o.manufacturer||'')+'</div></div><div style="flex:1;font-size:13px;line-height:1.8"><div style="font-weight:700">客戶資訊</div><div>名字：'+o.customerName+'</div><div>電話：'+(o.customerPhone||'')+'</div><div>地址：'+(o.customerAddress||'')+'</div>'+(o.customerTaxId?'<div>統一編號：'+o.customerTaxId+'</div>':'')+'<div>交期：'+(o.deliveryDate||'')+'</div></div></div></div></div>';
+  document.getElementById('preview-modal').classList.add('active');
+}
+
+function exportDoc(){const c=document.getElementById('pi');if(!c)return;const w=window.open('','_blank');w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>TELA - ${_curP?_curP.orderNum:''}</title><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet"><style>body{margin:0;padding:40px}@media print{body{padding:20mm}@page{margin:10mm}}</style></head><body>${c.outerHTML}<script>window.onload=function(){window.print();};<\/script></body></html>`);w.document.close();}
+
+// INIT
+document.addEventListener('click',e=>{if(!e.target.closest('#cs-l')&&!e.target.closest('#o-cn')){const el=document.getElementById('cs-l');if(el)el.style.display='none';}});
+const _now=new Date();
+document.getElementById('sales-month').value=_now.getFullYear()+'-'+String(_now.getMonth()+1).padStart(2,'0');
+if(!localStorage.getItem('tela_admin_pw'))localStorage.setItem('tela_admin_pw','tela2025');
+</script>
+</body>
+</html>
